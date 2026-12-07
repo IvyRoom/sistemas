@@ -1728,12 +1728,14 @@ artifact was 258 files, 27,362,565 bytes, and
 The jsPDF 4.2.1 change then replaces only the equal-length Study CDN version and
 the certificate renderer's 11 centered-call argument tails, reducing the latter
 by 11 bytes without changing rendered output. Relative to the pre-upgrade
-`6a788bb` artifact, the other 256 output files remain byte-identical. The current
-identities are:
+`6a788bb` artifact, the other 256 output files remained byte-identical. The
+campaign landing update adds three responsive logo files and changes four
+existing marketing outputs. The compatibility identities below cover the
+artifact without support management.
 
 | Current lean signed-handle scope | Files | Bytes | SHA-256 |
 | --- | ---: | ---: | --- |
-| Complete generated `dist/` artifact | 258 | 27,363,352 | `3a2043dd91ca42aa45ffa5f5f4380dc0947f04e1256efbc25e3223641aba24a0` |
+| Complete compatibility artifact | 261 | 27,378,954 | `34d1f76b878d0c7bb2a8c6cd8a7c5a259e8331820036c9197b55dab3fd7a2e3f` |
 | Shared runtime mapping | 1 | 81 | `c38658b6f2c16b3980f1bd8f739a91e873e652e32c74d122fd4c944c129c3f1d` |
 | Platform subset, retaining full output paths `plataforma/...` | 182 | 20,758,006 | `6b021520980a656a7c89d821c624ab19363e116971b9f1d143a3912401a21c3c` |
 | Platform subtree rooted at `dist/plataforma` (prefix omitted; diagnostic only) | 182 | 20,758,006 | `5f318212c1d985df7c26274c71ae233aff1cb3b234ca0c756624296885bdea81` |
@@ -1741,7 +1743,7 @@ identities are:
 | Platform non-JavaScript files, retaining full output paths | 146 | 20,287,138 | `fe6bd4d3b5a0e5deae66c6082a7e66166452a6d2468339b6c3d128442a6bcc72` |
 | Study entry subtree, retaining full output paths | 41 | 10,022,029 | `1ab33e83f59f9fdbc27829e50f80e2b347f007b41c0c2ac84ef3e6bc94b2cd60` |
 | Four public API applications, retaining full output paths | 20 | 737,209 | `a270d13916c0ffb350dfe0c777e07776ec9c9ea9e8baeb9724c2bb72f6f17b1b` |
-| All non-platform applications, retaining full output paths | 75 | 6,605,265 | `b14bae0503870a00f9f013999131070b78552fbf0e76c69e1643d96d843cc091` |
+| Non-platform applications in the compatibility baseline, retaining full output paths | 78 | 6,620,867 | `ff89efaab6b6103fb55d6c57db3e20d94ef53c03a56228cab73c85859695955c` |
 
 Before the Face overlap, the dormant-session cleanup's 33,067-byte reduction
 was exactly the sum of these 15 mapped-output deltas:
@@ -1764,9 +1766,9 @@ was exactly the sum of these 15 mapped-output deltas:
 | `plataforma/modules/platform-client.js` | -1,444 | Remove cookie, custom-header, bodyless session, DELETE, and `204` target machinery. |
 | `plataforma/modules/session.js` | -7,204 | Retain only the exact seven-key storage seam and Study handle removal. |
 
-The inventory remains exactly 12 public pages, 3 downloads, and 243 supporting
-files across all 258 paths, with all 20 mappings and all 64 explicit negative
-paths unchanged. Removing the three now-unused `session.js` imports changes
+The compatibility inventory now has 12 public pages, 3 downloads, and 246
+supporting files across all 261 paths. It retains all 20 mappings and all 64
+explicit negative paths. Removing the three now-unused `session.js` imports changes
 the source and generated module graphs from 80 to exactly 77 logical JavaScript
 imports; their new graph SHA-256 is
 `672f0f5205c1e70be7aa918986ad36e47b69511abb0ec422249a1f792e029149`.
@@ -1884,8 +1886,9 @@ supporting/runtime files rather than individually enumerated public contracts;
 historical phase A had 190. All 33 study downloads, the entire Face subtree,
 JS/CSS/images, and certificate inputs remain implicit support files. The 15
 temporary compatibility modules are no longer published and instead belong to
-the explicit negative-path contract. Across the complete frontend, 12 entry
-files plus 3 public downloads and 243 support files make the 258-file artifact.
+the explicit negative-path contract. Across this compatibility baseline, 12
+entry files plus 3 public downloads and 246 support files make the 261-file
+artifact.
 The separate shared mapping and the nine learning-platform mappings make ten
 combined runtime mappings, without classifying shared infrastructure as an
 application. Source and generated previews each resolve exactly 77 JavaScript
@@ -2190,8 +2193,8 @@ identify the current oracle.
 | ASSET-02 | Downloads/certificate | All 33 exact download paths emit with their frozen aggregate digest; 31 are reachable, two remain unreferenced, and the three browser-generated certificate inputs retain exact case and bytes. |
 | VIDEO-01 | Topic/manifests | Module video counts total 151 unique exact `(Módulo N, name)` keys and derive `_dash.mpd` paths under both current namespaces without requesting them. |
 | VIDEO-02 | DRM/player lifecycle | Default protected and five-name bypass selection, PlayReady-only configuration role, one retained player, controls, load/play behavior, and completion handlers match source without exposing credentials or personal names. |
-| ARTIFACT-01 | Full frontend artifact | The current artifact has 258 files and matches its recalculated 27,363,352-byte identity. Relative to `ff83ea0`, the two Face modules add 798 bytes, the certificate renderer removes 11 bytes, and Study HTML has the equal-length jsPDF pin change; the other 254 outputs, every path, the 15 absent compatibility outputs, and the separate `shared/backend-origin.js` mapping remain fixed. |
-| ARTIFACT-02 | Manifest coverage | Tests require seven platform `publicEntries`, zero platform `publicDownloads`, 175 platform support files, nine exact platform mappings, and one separate shared mapping; the complete frontend requires 12 entries, 3 public downloads, 243 support files, 64 negative paths, and exactly 77 JavaScript imports in both source and generated previews. |
+| ARTIFACT-01 | Full frontend artifact | The compatibility artifact has 261 files and matches its recalculated 27,378,954-byte identity. Relative to `f432fdd`, only the marketing HTML, media and scroll-state modules, and logo assets change. The 15 absent compatibility outputs and separate `shared/backend-origin.js` mapping remain fixed. |
+| ARTIFACT-02 | Manifest coverage | Tests require seven platform `publicEntries`, zero platform `publicDownloads`, 175 platform support files, nine exact platform mappings, and one separate shared mapping. The compatibility baseline has 12 entries, 3 public downloads, 246 support files, 64 negative paths, and exactly 77 JavaScript imports in both source and generated previews. |
 
 ### Automated traceability
 

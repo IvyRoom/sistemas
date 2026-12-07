@@ -479,7 +479,7 @@ test("real deployment manifest defines the reviewed route contract", async () =>
     ]
   );
   assert.equal(validation.mappings.length, 25);
-  assert.equal(validation.files.length, 272);
+  assert.equal(validation.files.length, 275);
   assert.deepEqual(
     validation.mappings.filter(({ applicationId }) => applicationId === "support-management")
       .map(({ source, output }) => ({ source, output })),
@@ -537,8 +537,8 @@ test("real deployment manifest defines the reviewed route contract", async () =>
   ]);
   assert.equal(
     validation.files.filter(({ output }) => !publicContractFiles.has(output)).length,
-    255,
-    "The artifact must contain exactly 255 supporting files"
+    258,
+    "The artifact must contain exactly 258 supporting files"
   );
   assert.deepEqual(
     validation.mappings.filter(
@@ -2293,7 +2293,7 @@ test("Dependabot validation is isolated from Azure deployment", async () => {
 });
 
 test("browser dependency checker only opens deduplicated review issues", async () => {
-  const [workflow, deploymentWorkflow, marketingHtml, learningHtml] =
+  const [workflow, deploymentWorkflow, marketingMedia, learningHtml] =
     await Promise.all([
       readFile(
         new URL(
@@ -2309,7 +2309,7 @@ test("browser dependency checker only opens deduplicated review issues", async (
         ),
         "utf8"
       ),
-      readFile(new URL("../apps/marketing-site/index.html", import.meta.url), "utf8"),
+      readFile(new URL("../apps/marketing-site/modules/media.js", import.meta.url), "utf8"),
       readFile(
         new URL("../apps/learning-platform/course-content/index.html", import.meta.url),
         "utf8"
@@ -2372,14 +2372,14 @@ test("browser dependency checker only opens deduplicated review issues", async (
 
   const sourceVersions = {
     marketingShakaCss: Array.from(
-      marketingHtml.matchAll(
-        /<link rel="stylesheet" href="https:\/\/cdn\.jsdelivr\.net\/npm\/shaka-player@([0-9]+\.[0-9]+\.[0-9]+)\/dist\/controls\.css">/g
+      marketingMedia.matchAll(
+        /^const primaryVideoStylesheetUrl = "https:\/\/cdn\.jsdelivr\.net\/npm\/shaka-player@([0-9]+\.[0-9]+\.[0-9]+)\/dist\/controls\.css";$/gm
       ),
       ([, version]) => version
     ),
     marketingShakaJavaScript: Array.from(
-      marketingHtml.matchAll(
-        /<script defer src="https:\/\/cdn\.jsdelivr\.net\/npm\/shaka-player@([0-9]+\.[0-9]+\.[0-9]+)\/dist\/shaka-player\.ui\.js"><\/script>/g
+      marketingMedia.matchAll(
+        /^const primaryVideoScriptUrl = "https:\/\/cdn\.jsdelivr\.net\/npm\/shaka-player@([0-9]+\.[0-9]+\.[0-9]+)\/dist\/shaka-player\.ui\.js";$/gm
       ),
       ([, version]) => version
     ),
@@ -2449,6 +2449,9 @@ test("browser dependency checker only opens deduplicated review issues", async (
     .map((line) => line.trim())
     .filter((line) => line.startsWith("sed -nE "));
   assert.equal(sourceParsingCommands.length, 5);
+  assert.match(checkJob, /^\s*marketing_media="\$GITHUB_WORKSPACE\/apps\/marketing-site\/modules\/media\.js"$/m);
+  assert.match(sourceParsingCommands[0], /const primaryVideoStylesheetUrl = .+ "\$marketing_media"$/);
+  assert.match(sourceParsingCommands[1], /const primaryVideoScriptUrl = .+ "\$marketing_media"$/);
   for (const requiredUrlPattern of [
     "https://cdn\\.jsdelivr\\.net/npm/shaka-player@",
     "https://cdnjs\\.cloudflare\\.com/ajax/libs/shaka-player/",

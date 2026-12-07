@@ -27,6 +27,9 @@ const testimonialVideos = [
 ];
 const primaryVideoPoster = './landing-page/img/CAPA_VÍDEO_PRINCIPAL.jpg';
 const primaryVideoSource = "https://videospreparatoriosv2.blob.core.windows.net/videosv3/LandingPagePJ/video-principal/master.m3u8";
+const primaryVideoStylesheetUrl = "https://cdn.jsdelivr.net/npm/shaka-player@4.3.5/dist/controls.css";
+const primaryVideoScriptUrl = "https://cdn.jsdelivr.net/npm/shaka-player@4.3.5/dist/shaka-player.ui.js";
+let primaryVideoAssets = null;
 let primaryVideoInitialization = null;
 
 
@@ -73,6 +76,37 @@ export function pausePlayingTestimonialsOutsideViewport() {
 }
 
 
+function loadPrimaryVideoAsset(asset) {
+    return new Promise((resolve, reject) => {
+        asset.addEventListener('load', resolve, { once: true });
+        asset.addEventListener('error', reject, { once: true });
+        document.head.append(asset);
+    });
+}
+
+
+function loadPrimaryVideoAssets() {
+    if (primaryVideoAssets !== null) return primaryVideoAssets;
+
+    const stylesheet = document.createElement('link');
+    stylesheet.rel = 'stylesheet';
+    stylesheet.href = primaryVideoStylesheetUrl;
+
+    const script = document.createElement('script');
+    script.src = primaryVideoScriptUrl;
+
+    primaryVideoAssets = Promise.all([
+        loadPrimaryVideoAsset(stylesheet),
+        loadPrimaryVideoAsset(script)
+    ]).catch(error => {
+        stylesheet.remove();
+        script.remove();
+        throw error;
+    });
+    return primaryVideoAssets;
+}
+
+
 async function enableNativePrimaryVideo(player = null, ui = null) {
     if (ui !== null && typeof ui.destroy === 'function') {
         try {
@@ -100,13 +134,16 @@ async function enableNativePrimaryVideo(player = null, ui = null) {
 export function initializePrimaryVideo() {
     if (primaryVideoInitialization !== null) return primaryVideoInitialization;
 
-    primaryVideo.removeAttribute('controls');
-    primaryVideoPlayer.setAttribute('data-shaka-player-container', '');
-    primaryVideo.setAttribute('data-shaka-player', '');
     primaryVideo.setAttribute('poster', primaryVideoPoster);
-    primaryVideo.setAttribute('src', primaryVideoSource);
 
     const initialization = (async function() {
+        try {
+            await loadPrimaryVideoAssets();
+        } catch {
+            await enableNativePrimaryVideo();
+            return true;
+        }
+
         const shakaApi = globalThis.shaka;
 
         if (
@@ -134,6 +171,12 @@ export function initializePrimaryVideo() {
                 await enableNativePrimaryVideo();
                 return true;
             }
+
+            // Shaka scans these attributes on startup, so add them after its script loads.
+            primaryVideo.removeAttribute('controls');
+            primaryVideoPlayer.setAttribute('data-shaka-player-container', '');
+            primaryVideo.setAttribute('data-shaka-player', '');
+            primaryVideo.setAttribute('src', primaryVideoSource);
 
             player = new shakaApi.Player(primaryVideo);
             ui = new shakaApi.ui.Overlay(player, primaryVideoPlayer, primaryVideo);

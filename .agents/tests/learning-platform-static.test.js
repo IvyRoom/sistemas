@@ -1680,11 +1680,11 @@ test("[ASSET-01] platform tracked bytes, paths, Unicode, and digest remain exact
   assert.deepEqual(
     treeStats(unrelatedRecords),
     {
-      files: 75,
-      bytes: 6605265,
-      digest: "b14bae0503870a00f9f013999131070b78552fbf0e76c69e1643d96d843cc091"
+      files: 78,
+      bytes: 6620867,
+      digest: "ff89efaab6b6103fb55d6c57db3e20d94ef53c03a56228cab73c85859695955c"
     },
-    "Non-platform applications must retain their current exact identity"
+    "Non-platform applications must match their current exact identity"
   );
   assert.ok(
     outputPaths.every((file) => file === file.normalize("NFC")),
@@ -1992,14 +1992,21 @@ test("[ARTIFACT-01] current frontend artifact retains the complete output graph"
     bytes: 27298502,
     digest: "166506b93b3477a175851a089360631894b0a67e9fa3fc9bdab4bd8b5b185561"
   };
+  const responsiveLogoOutputs = [
+    "landing-page/img/LOGO_MACHADO_132.png",
+    "landing-page/img/LOGO_MACHADO_264.png",
+    "landing-page/img/LOGO_MACHADO_495.png"
+  ];
   const applicationRecords = mappedFiles();
   const records = deploymentRecords();
-  const compatibilityRecords = compatibilityShapeRecords();
+  const compatibilityRecords = compatibilityShapeRecords().filter(
+    ({ output }) => !responsiveLogoOutputs.includes(output)
+  );
   const applicationStats = treeStats(applicationRecords);
   assert.equal(
     applicationStats.files,
-    historicalPhaseB.files,
-    "The application mappings must retain the historical phase-B path count"
+    historicalPhaseB.files + responsiveLogoOutputs.length,
+    "The application mappings must retain the historical paths and add the responsive logos"
   );
   assert.notDeepEqual(
     applicationStats,
@@ -2009,9 +2016,9 @@ test("[ARTIFACT-01] current frontend artifact retains the complete output graph"
   assert.deepEqual(
     treeStats(records),
     {
-      files: 258,
-      bytes: 27363352,
-      digest: "3a2043dd91ca42aa45ffa5f5f4380dc0947f04e1256efbc25e3223641aba24a0"
+      files: 261,
+      bytes: 27378954,
+      digest: "34d1f76b878d0c7bb2a8c6cd8a7c5a259e8331820036c9197b55dab3fd7a2e3f"
     },
     "The current manifest must produce the exact frontend artifact"
   );
@@ -2040,8 +2047,8 @@ test("[ARTIFACT-01] current frontend artifact retains the complete output graph"
   );
   assert.deepEqual(
     addedOutputs,
-    ["shared/backend-origin.js"],
-    "The separate shared origin module must be the sole new output path"
+    [...responsiveLogoOutputs, "shared/backend-origin.js"],
+    "Only the responsive logos and the separate shared origin module add output paths"
   );
 
   const commonOutputs = [...currentByOutput.keys()]
@@ -2092,8 +2099,8 @@ test("[ARTIFACT-02] manifest exposes seven entries and zero explicit platform do
   assert.equal(publicDownloadCount, 3);
   assert.equal(
     completeRecords.length - publicEntryCount - publicDownloadCount,
-    243,
-    "The complete lean signed-handle artifact must contain 243 support files"
+    246,
+    "The compatibility baseline must contain 246 support files"
   );
 });
 
