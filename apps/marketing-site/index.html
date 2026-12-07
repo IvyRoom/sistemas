@@ -32,7 +32,14 @@
     
     <header id="hero">
         
-        <img id="brand-logo" src="./landing-page/img/LOGO_MACHADO.png" alt="Machado">
+        <img id="brand-logo"
+            src="./landing-page/img/LOGO_MACHADO.png"
+            srcset="./landing-page/img/LOGO_MACHADO_132.png 132w,
+                ./landing-page/img/LOGO_MACHADO_264.png 264w,
+                ./landing-page/img/LOGO_MACHADO.png 396w,
+                ./landing-page/img/LOGO_MACHADO_495.png 495w"
+            sizes="(min-width: 431px) 120.4px, 28vw"
+            width="396" height="120" alt="Machado">
 
         <h1 id="hero-heading">SE VOCÊ DESEJA <b>TRAZER EXCELÊNCIA À GESTÃO</b> DA SUA EMPRESA OU DEPARTAMENTO, <b>VOCÊ CHEGOU AO LUGAR CERTO</b>.</h1>
 
@@ -1116,10 +1123,6 @@
         <a id="quote-cta-link" href="/solicitacao-orcamento/" aria-describedby="quote-cta-context">SOLICITAR ORÇAMENTO</a>
 
     </aside>
-
-    <!-- Shaka must load before the module entry initializes the primary video player. -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/shaka-player@4.3.5/dist/controls.css">
-    <script defer src="https://cdn.jsdelivr.net/npm/shaka-player@4.3.5/dist/shaka-player.ui.js"></script>
 
     <script type="module" src="./landing-page/main.js"></script>
 

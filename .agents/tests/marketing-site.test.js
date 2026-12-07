@@ -71,6 +71,8 @@ const FINAL_SPACER_TOP = 9000;
 const PRIMARY_VIDEO_TOP = 500;
 const PRIMARY_VIDEO_HEIGHT = 300;
 const HLS_URL = "https://videospreparatoriosv2.blob.core.windows.net/videosv3/LandingPagePJ/video-principal/master.m3u8";
+const SHAKA_CSS_URL = "https://cdn.jsdelivr.net/npm/shaka-player@4.3.5/dist/controls.css";
+const SHAKA_SCRIPT_URL = "https://cdn.jsdelivr.net/npm/shaka-player@4.3.5/dist/shaka-player.ui.js";
 const POSTER_URL = "./landing-page/img/CAPA_VÍDEO_PRINCIPAL.jpg";
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
@@ -231,6 +233,7 @@ function assertRealModuleSyntax(filename, moduleSource) {
 }
 
 function createHarness({
+  autoLoadShakaAssets = true,
   initialScrollY = 0,
   playerLoadError = null,
   playerLoadPromise = null,
@@ -254,6 +257,7 @@ function createHarness({
   const playerInstances = [];
   const overlayInstances = [];
   const consoleErrors = [];
+  const shakaAssets = [];
   let document;
   let polyfillInstallCalls = 0;
   let reducedMotionPreference = reducedMotion;
@@ -435,7 +439,35 @@ function createHarness({
 
   document = {
     activeElement: null,
-    getElementById: element
+    getElementById: element,
+    createElement(tagName) {
+      const assetListeners = new Map();
+      return {
+        tagName,
+        removed: false,
+        addEventListener(type, listener, { once }) {
+          assert.equal(once, true);
+          assetListeners.set(type, listener);
+        },
+        complete(type) {
+          const listener = assetListeners.get(type);
+          assetListeners.delete(type);
+          if (tagName === "script" && type === "load" && shakaAvailable) {
+            contextGlobals.shaka = shakaRuntime;
+          }
+          listener?.({ type });
+        },
+        remove() {
+          this.removed = true;
+        }
+      };
+    },
+    head: {
+      append(asset) {
+        shakaAssets.push(asset);
+        if (autoLoadShakaAssets) queueMicrotask(() => asset.complete("load"));
+      }
+    }
   };
 
   class FakeIntersectionObserver {
@@ -542,23 +574,21 @@ function createHarness({
   if (supportsIntersectionObserver) {
     contextGlobals.IntersectionObserver = FakeIntersectionObserver;
   }
-  if (shakaAvailable) {
-    contextGlobals.shaka = {
-      Player,
-      polyfill: {
-        installAll() {
-          polyfillInstallCalls += 1;
-        }
-      },
-      ui: { Overlay }
-    };
-  }
+  const shakaRuntime = {
+    Player,
+    polyfill: {
+      installAll() {
+        polyfillInstallCalls += 1;
+      }
+    },
+    ui: { Overlay }
+  };
   const context = vm.createContext(contextGlobals);
 
   vm.runInContext(executableSource, context, {
     filename: path.join(marketingRoot, "marketing-site.test-bundle.js")
   });
-  assert.equal(observers.length, supportsIntersectionObserver ? 1 : 0);
+  assert.equal(observers.length, supportsIntersectionObserver ? 2 : 0);
 
   function dispatch(id, type = "click") {
     const listener = listeners.get(`${id}:${type}`);
@@ -605,7 +635,9 @@ function createHarness({
     openCalls,
     overlayInstances,
     playerInstances,
+    shakaAssets,
     observer: observers[0] ?? null,
+    motionObserver: observers[1] ?? null,
     get polyfillInstallCalls() {
       return polyfillInstallCalls;
     },
@@ -802,9 +834,7 @@ test("marketing selectors, local references, script order, and timing remain exa
   assert.match(html, /<link async rel="stylesheet" href="\.\/landing-page\/style\.css">/);
   assert.match(html, /<script type="module" src="\.\/landing-page\/main\.js"><\/script>/);
 
-  const shakaScript = "<script defer src=\"https://cdn.jsdelivr.net/npm/shaka-player@4.3.5/dist/shaka-player.ui.js\"></script>";
-  const marketingScript = "<script type=\"module\" src=\"./landing-page/main.js\"></script>";
-  assert.ok(html.indexOf(shakaScript) < html.indexOf(marketingScript));
+  assert.doesNotMatch(html, /cdn\.jsdelivr\.net\/npm\/shaka-player@/);
   assert.match(css, /--page-max-width: 430px;/);
   assert.match(
     css,
@@ -935,11 +965,14 @@ test("marketing identifiers, references, animations, and comments follow one sou
 
   assert.deepEqual(
     Array.from(html.matchAll(/<!--([\s\S]*?)-->/g), ([, comment]) => comment.trim()),
-    ["Shaka must load before the module entry initializes the primary video player."]
+    []
   );
   assert.deepEqual(
     Array.from(allJavaScriptSource.matchAll(/^\s*\/\/.*$/gm), ([comment]) => comment.trim()),
-    ["// Rotation controls are only needed in Instagram's in-app browser."]
+    [
+      "// Rotation controls are only needed in Instagram's in-app browser.",
+      "// Shaka scans these attributes on startup, so add them after its script loads."
+    ]
   );
   assert.doesNotMatch(allJavaScriptSource, /\/\*/);
   assert.doesNotMatch(css, /\/\*/);
@@ -1503,6 +1536,54 @@ test("marketing metadata uses the canonical production identity", () => {
   assert.doesNotMatch(head, /twitter:(?:site|creator)/i);
 });
 
+test("the brand logo reserves its proportions and offers four pixel densities", () => {
+  const logo = openingTag("brand-logo");
+  assert.match(logo, /\bwidth="396" height="120"/);
+  assert.match(logo, /\bsizes="\(min-width: 431px\) 120\.4px, 28vw"/);
+
+  const sources = logo.match(/\bsrcset="([^"]+)"/)[1].split(/,\s*/);
+  assert.deepEqual(sources, [
+    "./landing-page/img/LOGO_MACHADO_132.png 132w",
+    "./landing-page/img/LOGO_MACHADO_264.png 264w",
+    "./landing-page/img/LOGO_MACHADO.png 396w",
+    "./landing-page/img/LOGO_MACHADO_495.png 495w"
+  ]);
+
+  for (const source of sources) {
+    const [url, advertisedWidth] = source.split(" ");
+    const asset = fs.readFileSync(path.join(marketingRoot, "img", path.basename(url)));
+    const width = asset.readUInt32BE(16);
+    const height = asset.readUInt32BE(20);
+    assert.equal(`${width}w`, advertisedWidth);
+    assert.equal(width * 120, height * 396);
+  }
+});
+
+test("offscreen marketing animations pause and resume as they enter the viewport", () => {
+  const harness = createHarness();
+  const animatedIds = [
+    "primary-video",
+    "section-1-open-button",
+    "section-2-open-button",
+    "section-3-open-button",
+    "section-4-open-button"
+  ];
+  assert.deepEqual(harness.motionObserver.observeCalls.map(({ id }) => id), animatedIds);
+
+  for (const id of animatedIds) {
+    const element = harness.element(id);
+    assert.equal(element.style.animationPlayState, "paused");
+    harness.motionObserver.trigger(element, true);
+    assert.equal(element.style.animationPlayState, "running");
+    harness.motionObserver.trigger(element, false);
+    assert.equal(element.style.animationPlayState, "paused");
+  }
+
+  const noObserver = createHarness({ supportsIntersectionObserver: false });
+  assert.equal(noObserver.motionObserver, null);
+  assert.equal(noObserver.element("primary-video").style.animationPlayState ?? "", "");
+});
+
 test("all marketing images have deliberate text alternatives", () => {
   const informativeAlternatives = new Map([
     ["./landing-page/img/LOGO_MACHADO.png", "Machado"],
@@ -1770,20 +1851,22 @@ test("external article, media, Instagram, and Shaka URLs remain exact", () => {
     .map((tag) => tag.match(/\b(?:href|src)="(https:\/\/[^\"]+)"/)?.[1])
     .filter(Boolean);
 
-  assert.deepEqual(htmlUrls, [
+  const expectedHtmlUrls = [
     "https://online.hbs.edu/blog/post/from-core-to-connext-2019",
     "https://ig.me/m/machado.gestao",
     ...Array.from(
       { length: 5 },
       (_, index) => `https://videospreparatoriosv2.blob.core.windows.net/videosv3/LandingPagePJ/Depoimento-${index + 1}.mp4${testimonialSuffix}`
-    ),
-    "https://cdn.jsdelivr.net/npm/shaka-player@4.3.5/dist/controls.css",
-    "https://cdn.jsdelivr.net/npm/shaka-player@4.3.5/dist/shaka-player.ui.js"
-  ]);
+    )
+  ];
+  assert.equal(htmlUrls.length, expectedHtmlUrls.length);
+  expectedHtmlUrls.forEach((url, index) => {
+    assert.ok(htmlUrls[index] === url, "Unexpected external HTML URL at index " + index);
+  });
 
   assert.deepEqual(
     Array.from(source.matchAll(/"(https:\/\/[^\"]+)"/g), ([, url]) => url),
-    [HLS_URL]
+    [HLS_URL, SHAKA_CSS_URL, SHAKA_SCRIPT_URL]
   );
 });
 
@@ -1808,18 +1891,39 @@ test("primary video initializes once with the exact poster, HLS source, and Shak
   const playerLoadPromise = new Promise((resolve) => {
     resolvePlayerLoad = resolve;
   });
-  const harness = createHarness({ playerLoadPromise });
+  const harness = createHarness({ autoLoadShakaAssets: false, playerLoadPromise });
   const outer = harness.element("primary-video-frame");
   const inner = harness.element("primary-video-player");
   const video = harness.element("primary-video");
 
   assert.deepEqual(harness.observer.observeCalls, [outer]);
   harness.observer.trigger(outer, false);
+  assert.deepEqual(harness.shakaAssets, []);
   assert.equal(harness.playerInstances.length, 0);
   assert.equal(video.getAttribute("poster"), null);
 
   harness.observer.trigger(outer, true);
+  harness.observer.trigger(outer, false);
   harness.observer.trigger(outer, true);
+  assert.equal(video.getAttribute("poster"), POSTER_URL);
+  assert.equal(inner.getAttribute("data-shaka-player-container"), null);
+  assert.equal(video.getAttribute("data-shaka-player"), null);
+  assert.equal(video.getAttribute("src"), null);
+  assert.equal(harness.playerInstances.length, 0);
+  assert.equal(harness.shakaAssets.length, 2);
+  const [stylesheet, script] = harness.shakaAssets;
+  assert.equal(stylesheet.tagName, "link");
+  assert.equal(stylesheet.rel, "stylesheet");
+  assert.equal(stylesheet.href, SHAKA_CSS_URL);
+  assert.equal(script.tagName, "script");
+  assert.equal(script.src, SHAKA_SCRIPT_URL);
+
+  script.complete("load");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(harness.playerInstances.length, 0);
+  assert.equal(inner.getAttribute("data-shaka-player-container"), null);
+  stylesheet.complete("load");
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(harness.playerInstances.length, 1);
   assert.equal(harness.overlayInstances.length, 1);
   assert.deepEqual(harness.playerInstances[0].loadCalls, [HLS_URL]);
@@ -1848,6 +1952,7 @@ test("primary video initializes once with the exact poster, HLS source, and Shak
   assert.deepEqual(harness.observer.unobserveCalls, [outer]);
 
   harness.observer.trigger(outer, true);
+  assert.equal(harness.shakaAssets.length, 2);
   assert.equal(harness.playerInstances.length, 1);
   assert.equal(harness.overlayInstances.length, 1);
 });
@@ -1855,6 +1960,8 @@ test("primary video initializes once with the exact poster, HLS source, and Shak
 test("primary video contains missing-runtime and rejected-load failures", async () => {
   const noObserver = createHarness({ supportsIntersectionObserver: false });
   assert.equal(noObserver.observer, null);
+  assert.equal(noObserver.shakaAssets.length, 2);
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(noObserver.playerInstances.length, 1);
   assert.equal(noObserver.polyfillInstallCalls, 1);
   assert.equal(noObserver.element("primary-video").getAttribute("controls"), null);
@@ -1894,12 +2001,43 @@ test("primary video contains missing-runtime and rejected-load failures", async 
   rejected.observer.trigger(rejected.element("primary-video-frame"), true);
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(rejected.playerInstances.length, 2);
+  assert.equal(rejected.shakaAssets.length, 2);
   assert.equal(rejected.overlayInstances.length, 2);
   assert.equal(rejected.playerInstances[1].destroyCalls, 0);
   assert.equal(rejected.overlayInstances[1].destroyCalls, 0);
   assert.equal(rejected.element("primary-video").getAttribute("controls"), null);
   assert.equal(rejected.element("primary-video").getAttribute("data-shaka-player"), "");
   assert.deepEqual(rejected.observer.unobserveCalls, [rejected.element("primary-video-frame")]);
+});
+
+test("primary video restores native HLS when either Shaka asset fails", async () => {
+  for (const failedTag of ["script", "link"]) {
+    const harness = createHarness({ autoLoadShakaAssets: false, userAgent: "Instagram" });
+    const outer = harness.element("primary-video-frame");
+    const video = harness.element("primary-video");
+    harness.observer.trigger(outer, true);
+
+    const failedAsset = harness.shakaAssets.find(({ tagName }) => tagName === failedTag);
+    const otherAsset = harness.shakaAssets.find((asset) => asset !== failedAsset);
+    failedAsset.complete("error");
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.ok(harness.shakaAssets.every(({ removed }) => removed));
+    assert.equal(video.getAttribute("poster"), POSTER_URL);
+    assert.equal(video.getAttribute("src"), HLS_URL);
+    assert.equal(video.getAttribute("controls"), "");
+    assert.equal(video.getAttribute("data-shaka-player"), null);
+    assert.equal(video.loadCalls, 1);
+    assert.deepEqual(harness.observer.unobserveCalls, [outer]);
+
+    otherAsset.complete("load");
+    harness.observer.trigger(outer, true);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(harness.playerInstances.length, 0);
+    assert.equal(harness.shakaAssets.length, 2);
+    assert.equal(video.loadCalls, 1);
+    assert.doesNotThrow(() => harness.dispatch("section-4-open-button"));
+  }
 });
 
 test("top-level sections keep one section open and preserve open and close scroll targets", () => {

@@ -7,6 +7,10 @@ import {
     section2,
     section3,
     section4,
+    section1OpenButton,
+    section2OpenButton,
+    section3OpenButton,
+    section4OpenButton,
     section1CloseButton,
     section2CloseButton,
     section3CloseButton,
@@ -42,6 +46,26 @@ const instagramDirectPositionClasses = [
 
 
 quoteCta.classList.add('is-hidden', 'is-fixed');
+
+
+if (typeof IntersectionObserver === 'function') {
+    const animationVisibilityObserver = new IntersectionObserver(entries => {
+        for (const { target, isIntersecting } of entries) {
+            target.style.animationPlayState = isIntersecting ? 'running' : 'paused';
+        }
+    });
+
+    for (const element of [
+        primaryVideo,
+        section1OpenButton,
+        section2OpenButton,
+        section3OpenButton,
+        section4OpenButton
+    ]) {
+        element.style.animationPlayState = 'paused';
+        animationVisibilityObserver.observe(element);
+    }
+}
 
 
 export function updateQuoteCtaPosition() {
